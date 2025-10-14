@@ -1,39 +1,67 @@
-import { useReducer, useRef, useState } from "react";
+import { useReducer, useState } from "react";
 import "./App.css";
 
-// Reducer function
 function taskReducer(state, action) {
+
+  let updatedList = {};
+
   switch (action.type) {
-    case "ADD":
-      return [
-        ...state,
-        {
-          id: Date.now(),
-          text: action.payload,
-          isDone: false,
-          isEditing: false,
-        },
-      ];
-    case "TOGGLE_DONE":
-      return state.map((task) =>
-        task.id === action.payload
-          ? { ...task, isDone: !task.isDone }
-          : task
+    case "AddTheTask":
+      updatedList = {
+        id: Date.now(),
+        description: action.payload.description,
+        ischeckboxSelected: false,
+        isEditing: false,
+      };
+
+      return [...state, updatedList];
+
+    case "HandleCheckboxToggle":
+      updatedList = state.map((eachTask) =>
+        eachTask.id === Number(action.payload.id)
+          ? { ...eachTask, ischeckboxSelected: !eachTask.ischeckboxSelected }
+          : eachTask
       );
-    case "DELETE":
-      return state.filter((task) => task.id !== action.payload);
-    case "TOGGLE_EDIT":
-      return state.map((task) =>
-        task.id === action.payload
-          ? { ...task, isEditing: !task.isEditing }
-          : task
+      return updatedList;
+
+    case "DeleteTheTask":
+      updatedList = state.filter(
+        (eachTask) => eachTask.id !== action.payload.id
       );
-    case "UPDATE":
-      return state.map((task) =>
-        task.id === action.payload.id
-          ? { ...task, text: action.payload.text, isEditing: false }
-          : task
+      return updatedList;
+
+    case "EditTheTask":
+      updatedList = state.map((eachTask) =>
+        eachTask.id === Number(action.payload.id)
+          ? {
+              ...eachTask,
+              tempDescription: action.payload.description,
+              isEditing: !eachTask.isEditing,
+            }
+          : eachTask
       );
+      return updatedList;
+
+    case "UpdateTheEditedTask":
+      updatedList = state.map((eachTask) =>
+        eachTask.id === Number(action.payload.id)
+          ? { ...eachTask, tempDescription: action.payload.tempDescription }
+          : eachTask
+      );
+      return updatedList;
+
+    case "SaveTheTask":
+      updatedList = state.map((eachTask) =>
+        eachTask.id === Number(action.payload.id)
+          ? {
+              ...eachTask,
+              description: action.payload.tempDescription,
+              isEditing: !eachTask.isEditing,
+            }
+          : eachTask
+      );
+      return updatedList;
+
     default:
       return state;
   }
@@ -42,96 +70,118 @@ function taskReducer(state, action) {
 function App() {
   const [task, setTask] = useState("");
   const [taskList, dispatch] = useReducer(taskReducer, []);
-  const inputRef = useRef(null);
-
-  const addTheTask = () => {
-    if (!task.trim()) return;
-    dispatch({ type: "ADD", payload: task.trim() });
-    setTask("");
-    inputRef.current?.focus();
-  };
-
-  const handleEdit = (task) => {
-    dispatch({ type: "TOGGLE_EDIT", payload: task.id });
-  };
-
-  const handleUpdate = (id, newText) => {
-    if (!newText.trim()) return;
-    dispatch({ type: "UPDATE", payload: { id, text: newText.trim() } });
-  };
 
   return (
-    <div className="app-container">
-      <h1>✅ Your To-Do List</h1>
-      <div className="input-section">
-        <input
-          ref={inputRef}
-          type="text"
-          value={task}
-          onChange={(e) => setTask(e.target.value)}
-          placeholder="Add the task..."
-        />
-        <button onClick={addTheTask}>ADD</button>
-      </div>
+    <>
+      <div className="mainContainer">
 
-      <div className="task-container">
-        {taskList.length === 0 ? (
-          <p>No tasks yet.</p>
-        ) : (
+        <div className="heading">
+          <h1>ToDO List</h1>
+        </div>
+
+        <div className="newTask">
+          <input
+            type="text"
+            value={task}
+            onChange={(e) => setTask(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: "AddTheTask", payload: { description: task } });
+              setTask("");
+            }}
+          >
+            Add
+          </button>
+        </div>
+
+        <div className="existingTask">
           <ul>
-            {taskList.map((t) => (
-              <li key={t.id} className="task-item">
+            {taskList.map((eachTask, index) => (
+
+              <li key={index}>
+                
                 <input
                   type="checkbox"
-                  checked={t.isDone}
-                  onChange={() => dispatch({ type: "TOGGLE_DONE", payload: t.id })}
+                  onChange={() =>
+                    dispatch({
+                      type: "HandleCheckboxToggle",
+                      payload: {
+                        id: eachTask.id,
+                        ischeckboxSelected: eachTask.ischeckboxSelected,
+                      },
+                    })
+                  }
                 />
 
-                {t.isEditing ? (
-                  <input
-                    type="text"
-                    defaultValue={t.text}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        handleUpdate(t.id, e.target.value);
+                {eachTask.isEditing ? (
+                  
+                  <>
+                    <input
+                      type="text"
+                      value={eachTask.tempDescription}
+                      onChange={(e) =>
+                        dispatch({
+                          type: "UpdateTheEditedTask",
+                          payload: {
+                            id: eachTask.id,
+                            tempDescription: e.target.value,
+                          },
+                        })
                       }
-                    }}
-                  />
+                    />
+
+                    <button
+                      onClick={() =>
+                        dispatch({
+                          type: "SaveTheTask",
+                          payload: { id: eachTask.id, tempDescription: eachTask.tempDescription},
+                        })
+                      }
+                    >
+                      Save
+                    </button>
+
+                  </>
                 ) : (
-                  <span
-                    style={{
-                      textDecoration: t.isDone ? "line-through" : "none",
-                      marginLeft: "8px",
-                    }}
-                  >
-                    {t.text}
-                  </span>
+                  <>
+                    <span>{eachTask.description}</span>
+                    <button
+                      onClick={() =>
+                        dispatch({
+                          type: "EditTheTask",
+                          payload: {
+                            id: eachTask.id,
+                            description: eachTask.description,
+                          },
+                        })
+                      }
+                    >
+                      Edit
+                    </button>
+                  </>
                 )}
 
                 <button
+                  disabled={!eachTask.ischeckboxSelected}
                   onClick={() =>
-                    t.isEditing
-                      ? handleUpdate(t.id, inputRef.current?.value || t.text)
-                      : handleEdit(t)
+                    dispatch({
+                      type: "DeleteTheTask",
+                      payload: { id: eachTask.id },
+                    })
                   }
-                  className="edit-btn"
-                >
-                  {t.isEditing ? "Save" : "Edit"}
-                </button>
-
-                <button
-                  onClick={() => dispatch({ type: "DELETE", payload: t.id })}
-                  disabled={!t.isDone}
-                  className="delete-btn"
                 >
                   Delete
                 </button>
+
               </li>
+              
             ))}
           </ul>
-        )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
